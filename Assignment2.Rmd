@@ -1,0 +1,242 @@
+---
+title: "Assignment 2 - STATS 330"
+author: "Aritha Abeyawardana"
+subtitle: STATS 330
+date: "2026-03-31"
+output: 
+  
+  pdf_document:
+    toc: yes
+    toc_depth: '2'
+  html_document:
+    highlight: pygments
+    theme: readable
+    toc: yes
+    toc_depth: 2
+    toc_float: yes
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(ggplot2))
+
+```
+
+
+
+## Question 1
+
+## Question 1.1 and Question 1.2 Codes
+
+```{r, echo=T, eval=T,include=T}
+
+drug = read.csv("drug.csv")
+
+# plan R #
+
+drug$history <- ifelse(
+  drug$ivhx == 1, "Never",
+  ifelse(drug$ivhx == 2, "Previous", "Recent")
+)
+
+hist_levels <- unique(drug$history)
+par(mfrow = c(1, length(hist_levels)))
+
+for (h in hist_levels) {
+  dsub <- drug[drug$history == h, ]
+  plot(
+    dsub$age, dsub$ndrugtx,
+    pch = 19,
+    xlab = "age",
+    ylab = "ndrugtx",
+    main = h
+  )
+}
+
+
+## tidyverse and ggplot2 ##
+
+ drug = drug %>%    mutate(history=ifelse(ivhx==1, "Never", ifelse(ivhx==2, "Previous", "Recent") ))
+
+drug %>% ggplot(aes(x=age, y=ndrugtx, color=history)) +   geom_point() + facet_grid(~history)
+
+
+drug$ivhx <- factor(drug$ivhx,
+                    levels = c(1,2,3),
+                    labels = c("Never","Previous","Recent"))
+
+drug$ivhx <- relevel(drug$ivhx, ref = "Previous")
+
+
+model_1 <- glm(ndrugtx ~ age * ivhx,
+              family = poisson(link = "log"),
+              data = drug)
+
+summary(model_1)
+
+1-pchisq(deviance(model_1), df.residual(model_1))
+
+plot(model_1, which = 1)
+
+model_2 <- glm(ndrugtx ~ age + ivhx,
+              family = poisson(link = "log"),
+              data = drug)
+
+summary(model_2)
+
+anova(model_2, test = "Chisq")
+
+
+1-pchisq(deviance(model_2), df.residual(model_2))
+
+plot(model_2, which = 1)
+
+
+confint(model_2)
+
+exp(confint(model_2))
+
+
+
+```
+
+## Question 1.1 - Comment on the Plots
+
+The scatter plots show the relationship between age and the number of prior drug treatments across the three IV drug use history groups (Never, Previous, and Recent).
+
+Individuals in the Recent IV drug use group tend to have the highest number of prior drug treatments, with many observations clustered at higher values of ndrugtx. In contrast, the Never group generally has the lowest number of prior treatments, while the Previous group lies in between the two.
+
+There is a slight positive relationship between age and number of treatments across all groups, suggesting that older participants may have accumulated more treatments over time. However, this relationship is not very strong, as there is considerable variability in ndrugtx at most ages.
+
+The spread of the data is also larger in the Recent group, indicating greater variability in treatment history among recent IV drug users.
+
+
+## Question 1.2 Interpretation
+
+Firstly we tried an interaction term to our model for age and Ivhx. However, we failed to get an interaction between the two variables as our p-values were not significant. Therefore, we refitted our model with our additive model and all of our p-values were significant so we used this to quantify the effects.
+
+
+Holding other variables constant, for each additional year of age, the expected number of prior drug treatments increase by about 1.1% to 2.0%.
+
+Holding other variables constant, for individuals with recent IV drug use history, their expected number of prior drug treatments increase by about 5.8% to 22.5%.
+
+There is no significant difference in the expected number of prior drug treatments for those who never used IV drugs (IV drug use history).
+
+There is evidence that the number of past drug treatments is linked to both age and a history of IV drug use. The expected number of past treatments goes up with age. People who have used IV drugs recently are much more likely to have higher expected counts than the reference group. People who have never used IV drugs, on the other hand, do not differ significantly.
+
+
+$$
+
+$log(μ_i) = \beta_0 + \beta_1 \times age_i + \beta_2 \times ivhxNever_i + \beta_3 \times ivhxRecent_i$$
+
+where $ivhxNever_i$ equals 1 if the individual $i$ has never used IV drugs and 0 otherwise. $ivhxRecent_i$ equals 3 if individual $i$ has recent IV drug use and 0 otherwise.
+
+$$
+
+$$$
+
+## Question 2
+
+
+## Question 2.1 Code
+
+You can also embed plots, for example:
+
+```{r pressure_1, echo=FALSE}
+
+drug <- drug %>%
+  mutate(
+    hercoc = factor(hercoc),
+    ivhx = factor(ivhx, labels = c("Never","Previous","Recent")),
+    treat = factor(treat, labels = c("3-month","6-month"))
+  )
+
+glm_1 <- glm(reuse ~ age + beck + hercoc + ivhx + ndrugtx + treat,
+             family = binomial(link = "logit"),
+             data = drug)
+
+summary(glm_1)
+
+anova(glm_1, test = "Chisq")
+
+# GOF
+1 - pchisq(deviance(glm_1), df.residual(glm_1))
+
+# Stepwise model selection
+glm_step <- step(glm_1, direction = "both")
+
+summary(glm_step)
+
+
+
+```
+
+# Question 2.2 Code
+
+```{r pressure_2, echo=FALSE}
+
+glm_2 <- glm(reuse ~ age + ivhx + ndrugtx, family = binomial(link = "logit"), 
+    data = drug)
+
+summary(glm_2)
+
+anova(glm_2,test = "Chisq")
+
+1 - pchisq(deviance(glm_2), df.residual(glm_2))
+
+plot(glm_2, which = 1)
+
+```
+
+# Question 2.1 Interpretation
+
+To select our my final model, I used stepwise selection to identify which of our models fit the best. To do this I've compared the 4 AIC values and found out that the lowest AIC was 389.58. (A lower AIC indicates that there is less information loss). So, I used this as my final model and then used that to check my model assumptions alongside my final equation. 
+
+
+# Question 2.2 Interpretation
+
+The assumptions of the logistic regression model were assessed.
+
+The goodness-of-fit test done was based on the deviance and it produced a larger p-value, which indicates that the model fits the data very well and we cannot reject our null hypothesis.
+
+Our residual vs fitted plot does not show any clear patterns, indicating that the model assumptions are reasonably satisfied.
+
+
+
+# Question 2.3 Executive Summary
+
+```{r pressure_3, echo=FALSE}
+
+confint(glm_2)
+
+exp(confint(glm_2))
+
+```
+
+
+
+$$
+
+$logit(p_i) = \beta_0 + \beta_1 \times age_i + \beta_2 \times ivhxPrevious_i + \beta_3 \times ivhxRecent_i + \beta_4 \times ndrugtx_i$$
+
+where $ivhxPrevious_i$ equals 2 if the individual $i$ has previous IV drug use and 0 otherwise. $ivhxRecent_i$ equals 3 if individual $i$ has recent IV drug use and 0 otherwise.
+
+$$
+
+$$$
+Our analysis examined factors correlated with the probability of relapse into drug use. We used a logistic regression model to look at how age, history of IV drug use, and the number of previous drug treatments affected the outcome. We then quantified the effects of each of the 4 variables to our response variable "reuse" to see the effect.
+
+
+Holding other variables constant, the odds ratio for age is between 0.86 and 0.95, indicating that for each one-year increase in age, the odds of returning to drug use decreases by approximately 5% to 14%. (Convert odds ratio to percentage)
+
+Holding other variables constant, the odds ratio is between 1.12 and 1.31, meaning that each additional prior treatment increases the odds of returning to drug use by approximately 12% to 31%.
+
+We cannot quantify the effects for the last two variables in our confint outputs, as the interval includes 1. Therefore there is no statistically significant differences between “Previous” and “Never” users and Recent” users and “Never” users.
+
+
+On the whole, our findings suggest that both age and treatment history play a major role in predicting relapse, which may be useful for identifying individuals at higher risk of returning to drug use.
+
+
+
+
